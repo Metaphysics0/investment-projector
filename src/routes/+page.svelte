@@ -48,10 +48,43 @@
 			invested.push(s + m * i);
 		}
 		return [
-			{ label: 'Conservative', data: cons, borderColor: '#888780', borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false },
-			{ label: 'Average', data: avg, borderColor: '#378ADD', borderWidth: 2.5, pointRadius: 0, tension: 0.3, fill: false },
-			{ label: 'Optimistic', data: opt, borderColor: '#1D9E75', borderWidth: 2, pointRadius: 0, tension: 0.3, fill: false },
-			{ label: 'Invested', data: invested, borderColor: '#B4B2A9', borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, tension: 0, fill: false }
+			{
+				label: 'Conservative',
+				data: cons,
+				borderColor: '#888780',
+				borderWidth: 2,
+				pointRadius: 0,
+				tension: 0.3,
+				fill: false
+			},
+			{
+				label: 'Average',
+				data: avg,
+				borderColor: '#378ADD',
+				borderWidth: 2.5,
+				pointRadius: 0,
+				tension: 0.3,
+				fill: false
+			},
+			{
+				label: 'Optimistic',
+				data: opt,
+				borderColor: '#1D9E75',
+				borderWidth: 2,
+				pointRadius: 0,
+				tension: 0.3,
+				fill: false
+			},
+			{
+				label: 'Invested',
+				data: invested,
+				borderColor: '#B4B2A9',
+				borderDash: [5, 4],
+				borderWidth: 1.5,
+				pointRadius: 0,
+				tension: 0,
+				fill: false
+			}
 		];
 	}
 
@@ -174,7 +207,7 @@
 				<input type="range" min="100" max="5000" step="50" bind:value={monthly} oninput={persist} />
 			</div>
 			<div class="ctrl-group">
-				<div class="ctrl-label">Starting balance</div>
+				<div class="ctrl-label">Starting Investment</div>
 				<div class="editable-row">
 					<span style="font-size:22px;font-weight:500;color:#888780;">$</span>
 					<input
@@ -193,10 +226,19 @@
 		</div>
 
 		<div class="legend-row">
-			<div class="leg-item"><span class="leg-dot" style="background:#888780;"></span>Conservative — 5%/yr</div>
-			<div class="leg-item"><span class="leg-dot" style="background:#378ADD;"></span>Average — 7.5%/yr</div>
-			<div class="leg-item"><span class="leg-dot" style="background:#1D9E75;"></span>Optimistic — 10.5%/yr</div>
-			<div class="leg-item"><span class="leg-dot" style="background:#D3D1C7; border:0.5px dashed #888780;"></span>Total invested</div>
+			<div class="leg-item">
+				<span class="leg-dot" style="background:#888780;"></span>Conservative — 5%/yr
+			</div>
+			<div class="leg-item">
+				<span class="leg-dot" style="background:#378ADD;"></span>Average — 7.5%/yr
+			</div>
+			<div class="leg-item">
+				<span class="leg-dot" style="background:#1D9E75;"></span>Optimistic — 10.5%/yr
+			</div>
+			<div class="leg-item">
+				<span class="leg-dot" style="background:#D3D1C7; border:0.5px dashed #888780;"></span>Total
+				invested
+			</div>
 		</div>
 
 		<div class="chart-wrap">
@@ -210,16 +252,28 @@
 						<div class="mc-title">{m.yr} years</div>
 						<div class="mc-invested">Total invested: {fmt(m.invested)}</div>
 					</div>
-					<div class="mc-row"><span class="mc-scenario cons">Conservative 5%</span><span class="mc-val">{fmt(m.cons)}</span></div>
-					<div class="mc-row"><span class="mc-scenario avg">Average 7.5%</span><span class="mc-val">{fmt(m.avg)}</span></div>
-					<div class="mc-row"><span class="mc-scenario opt">Optimistic 10.5%</span><span class="mc-val">{fmt(m.opt)}</span></div>
+					<div class="mc-row">
+						<span class="mc-scenario cons">Conservative 5%</span><span class="mc-val"
+							>{fmt(m.cons)}</span
+						>
+					</div>
+					<div class="mc-row">
+						<span class="mc-scenario avg">Average 7.5%</span><span class="mc-val">{fmt(m.avg)}</span
+						>
+					</div>
+					<div class="mc-row">
+						<span class="mc-scenario opt">Optimistic 10.5%</span><span class="mc-val"
+							>{fmt(m.opt)}</span
+						>
+					</div>
 				</div>
 			{/each}
 		</div>
 
 		<p class="rate-note">
 			Projections assume dividends reinvested, not adjusted for inflation or taxes.<br />
-			Rates derived from historical 10yr CAGR of your ETF mix. Past performance does not guarantee future results.
+			Rates derived from historical 10yr CAGR of your ETF mix. Past performance does not guarantee future
+			results.
 		</p>
 	</div>
 </div>
