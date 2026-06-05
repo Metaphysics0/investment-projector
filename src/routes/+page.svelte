@@ -10,6 +10,8 @@
 	];
 
 	// --- state (runes) ---
+	let currency = $state<'usd' | 'nis'>('usd');
+	let ilsRate = $state(3.7);
 	let monthly = $state(2000);
 	let start = $state(20000);
 	let startDate = $state(new Date().toISOString().split('T')[0]);
@@ -86,6 +88,36 @@
 				fill: false
 			}
 		];
+	}
+
+	async function loadIlsRate() {
+		const RATE_KEY = 'exchange_rate_ils_v1';
+		const TTL = 24 * 60 * 60 * 1000;
+
+		try {
+			const cached = localStorage.getItem(RATE_KEY);
+			if (cached) {
+				const { rate, fetchedAt } = JSON.parse(cached);
+				if (Date.now() - fetchedAt < TTL) { ilsRate = rate; return; }
+			}
+		} catch { /* ignore */ }
+
+		const urls = [
+			'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json',
+			'https://latest.currency-api.pages.dev/v1/currencies/usd.min.json'
+		];
+		for (const url of urls) {
+			try {
+				const res = await fetch(url);
+				const data = await res.json();
+				const rate = data.usd.ils;
+				if (typeof rate === 'number') {
+					ilsRate = rate;
+					localStorage.setItem(RATE_KEY, JSON.stringify({ rate, fetchedAt: Date.now() }));
+					return;
+				}
+			} catch { /* try next */ }
+		}
 	}
 
 	function persist() {
@@ -187,6 +219,8 @@
 			}
 		});
 
+		loadIlsRate();
+
 		return () => chart?.destroy();
 	});
 </script>
@@ -202,8 +236,21 @@
 
 		<div class="controls-row">
 			<div class="ctrl-group">
-				<div class="ctrl-label">Monthly contribution</div>
-				<div class="ctrl-val">${monthly.toLocaleString('en-US')}</div>
+				<div class="ctrl-group-header">
+					<div class="ctrl-label">Monthly contribution</div>
+					<button class="currency-toggle" onclick={() => currency = currency === 'usd' ? 'nis' : 'usd'}>
+						<span class:active={currency === 'usd'}>$</span>
+						<span class="divider">|</span>
+						<span class:active={currency === 'nis'}>₪</span>
+					</button>
+				</div>
+				<div class="ctrl-val">
+					{#if currency === 'nis'}
+						₪{Math.round(monthly * ilsRate).toLocaleString('en-US')}
+					{:else}
+						${monthly.toLocaleString('en-US')}
+					{/if}
+				</div>
 				<input type="range" min="100" max="5000" step="50" bind:value={monthly} oninput={persist} />
 			</div>
 			<div class="ctrl-group">
@@ -460,6 +507,41 @@
 		font-size: 13px;
 		font-weight: 500;
 		color: #1a1a18;
+	}
+
+	.ctrl-group-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 6px;
+	}
+	.ctrl-group-header .ctrl-label {
+		margin-bottom: 0;
+	}
+	.currency-toggle {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		background: #e8e8e4;
+		border: none;
+		border-radius: 6px;
+		padding: 2px 7px;
+		font-size: 11px;
+		font-weight: 600;
+		color: #b0afa9;
+		cursor: pointer;
+		letter-spacing: 0.03em;
+		line-height: 1.6;
+	}
+	.currency-toggle .divider {
+		color: #ccc;
+		font-weight: 300;
+	}
+	.currency-toggle span.active {
+		color: #185fa5;
+	}
+	.currency-toggle:hover {
+		background: #e0e0da;
 	}
 
 	.rate-note {
