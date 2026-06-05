@@ -14,6 +14,7 @@
 	let currency = $state<'usd' | 'nis'>('usd');
 	let ilsRate = $state(3.7);
 	let monthly = $state(2000);
+	let monthlyText = $state('2,000');
 	let start = $state(20000);
 	let startDate = $state(new Date().toISOString().split('T')[0]);
 	// Raw text shown in the editable balance field (kept separate so typing feels natural).
@@ -100,6 +101,35 @@
 		}
 	}
 
+	function monthlyDisplayVal() {
+		return currency === 'nis'
+			? Math.round(monthly * ilsRate).toLocaleString('en-US')
+			: monthly.toLocaleString('en-US');
+	}
+
+	function onMonthlyInput(e: Event) {
+		const raw = (e.target as HTMLInputElement).value;
+		monthlyText = raw;
+		const num = parseBalance(raw);
+		monthly = currency === 'nis' ? Math.max(1, Math.round(num / ilsRate)) : num;
+		persist();
+	}
+
+	function onMonthlyBlur() {
+		monthlyText = monthlyDisplayVal();
+		persist();
+	}
+
+	function onMonthlySlider() {
+		monthlyText = monthlyDisplayVal();
+		persist();
+	}
+
+	function onCurrencyToggle() {
+		currency = currency === 'usd' ? 'nis' : 'usd';
+		monthlyText = monthlyDisplayVal();
+	}
+
 	function onStartInput(e: Event) {
 		const v = (e.target as HTMLInputElement).value;
 		startText = v;
@@ -127,7 +157,10 @@
 			const saved = localStorage.getItem(LS_KEY);
 			if (saved) {
 				const s = JSON.parse(saved);
-				if (typeof s.monthly === 'number') monthly = s.monthly;
+				if (typeof s.monthly === 'number') {
+					monthly = s.monthly;
+					monthlyText = s.monthly.toLocaleString('en-US');
+				}
 				if (typeof s.start === 'number') {
 					start = s.start;
 					startText = formatBalance(s.start);
@@ -210,20 +243,23 @@
 			<div class="ctrl-group">
 				<div class="ctrl-group-header">
 					<div class="ctrl-label">Monthly contribution</div>
-					<button class="currency-toggle" onclick={() => currency = currency === 'usd' ? 'nis' : 'usd'}>
+					<button class="currency-toggle" onclick={onCurrencyToggle}>
 						<span class:active={currency === 'usd'}>$</span>
 						<span class="divider">|</span>
 						<span class:active={currency === 'nis'}>₪</span>
 					</button>
 				</div>
-				<div class="ctrl-val">
-					{#if currency === 'nis'}
-						₪{Math.round(monthly * ilsRate).toLocaleString('en-US')}
-					{:else}
-						${monthly.toLocaleString('en-US')}
-					{/if}
+				<div class="editable-row">
+					<span style="font-size:22px;font-weight:500;color:#888780;">{currency === 'nis' ? '₪' : '$'}</span>
+					<input
+						type="text"
+						inputmode="numeric"
+						value={monthlyText}
+						oninput={onMonthlyInput}
+						onblur={onMonthlyBlur}
+					/>
 				</div>
-				<input type="range" min="100" max="5000" step="50" bind:value={monthly} oninput={persist} />
+				<input type="range" min="100" max="5000" step="50" bind:value={monthly} oninput={onMonthlySlider} />
 			</div>
 			<div class="ctrl-group">
 				<div class="ctrl-label">Starting Investment</div>
