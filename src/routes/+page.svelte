@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { RATES, fv, fmt, formatBalance, parseBalance } from '$lib/projection';
+	import { RATES, fv, fmt, formatBalance, parseBalance, computeRates } from '$lib/projection';
 	import { fetchIlsRate } from '$lib/currency';
+	import type { PageData } from './$types';
 
 	const LS_KEY = 'portfolio_proj_v1';
 	const HORIZONS = [
@@ -9,6 +10,9 @@
 		{ yr: 7, mo: 84 },
 		{ yr: 10, mo: 120 }
 	];
+
+	// --- props ---
+	let { data }: { data: PageData } = $props();
 
 	// --- state (runes) ---
 	let currency = $state<'usd' | 'nis'>('usd');
@@ -24,6 +28,8 @@
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	let chart: any = null;
 
+	const rates = $derived(data.quotes ? computeRates(data.quotes) : RATES);
+
 	const labels = Array.from({ length: 120 }, (_, i) => {
 		const m = i + 1;
 		return m % 12 === 0 ? 'Yr ' + m / 12 : '';
@@ -34,21 +40,21 @@
 		HORIZONS.map(({ yr, mo }) => ({
 			yr,
 			invested: start + monthly * mo,
-			cons: fv(RATES.cons, mo, monthly, start),
-			avg: fv(RATES.avg, mo, monthly, start),
-			opt: fv(RATES.opt, mo, monthly, start)
+			cons: fv(rates.cons, mo, monthly, start),
+			avg: fv(rates.avg, mo, monthly, start),
+			opt: fv(rates.opt, mo, monthly, start)
 		}))
 	);
 
-	function buildDatasets(m: number, s: number) {
+	function buildDatasets(m: number, s: number, r: { cons: number; avg: number; opt: number }) {
 		const cons: number[] = [],
 			avg: number[] = [],
 			opt: number[] = [],
 			invested: number[] = [];
 		for (let i = 1; i <= 120; i++) {
-			cons.push(fv(RATES.cons, i, m, s));
-			avg.push(fv(RATES.avg, i, m, s));
-			opt.push(fv(RATES.opt, i, m, s));
+			cons.push(fv(r.cons, i, m, s));
+			avg.push(fv(r.avg, i, m, s));
+			opt.push(fv(r.opt, i, m, s));
 			invested.push(s + m * i);
 		}
 		return [
@@ -144,7 +150,7 @@
 
 	// Keep the chart in sync with state.
 	$effect(() => {
-		const datasets = buildDatasets(monthly, start);
+		const datasets = buildDatasets(monthly, start, rates);
 		if (chart) {
 			chart.data.datasets = datasets;
 			chart.update();
@@ -176,7 +182,7 @@
 
 		chart = new Chart(chartCanvas, {
 			type: 'line',
-			data: { labels, datasets: buildDatasets(monthly, start) },
+			data: { labels, datasets: buildDatasets(monthly, start, rates) },
 			options: {
 				responsive: true,
 				maintainAspectRatio: false,
@@ -282,13 +288,13 @@
 
 		<div class="legend-row">
 			<div class="leg-item">
-				<span class="leg-dot" style="background:#888780;"></span>Conservative — 5%/yr
+				<span class="leg-dot" style="background:#888780;"></span>Conservative — {(rates.cons * 100).toFixed(1)}%/yr
 			</div>
 			<div class="leg-item">
-				<span class="leg-dot" style="background:#378ADD;"></span>Average — 7.5%/yr
+				<span class="leg-dot" style="background:#378ADD;"></span>Average — {(rates.avg * 100).toFixed(1)}%/yr
 			</div>
 			<div class="leg-item">
-				<span class="leg-dot" style="background:#1D9E75;"></span>Optimistic — 10.5%/yr
+				<span class="leg-dot" style="background:#1D9E75;"></span>Optimistic — {(rates.opt * 100).toFixed(1)}%/yr
 			</div>
 			<div class="leg-item">
 				<span class="leg-dot" style="background:#D3D1C7; border:0.5px dashed #888780;"></span>Total
@@ -308,16 +314,16 @@
 						<div class="mc-invested">Total invested: {fmt(m.invested)}</div>
 					</div>
 					<div class="mc-row">
-						<span class="mc-scenario cons">Conservative 5%</span><span class="mc-val"
+						<span class="mc-scenario cons">Conservative {(rates.cons * 100).toFixed(1)}%</span><span class="mc-val"
 							>{fmt(m.cons)}</span
 						>
 					</div>
 					<div class="mc-row">
-						<span class="mc-scenario avg">Average 7.5%</span><span class="mc-val">{fmt(m.avg)}</span
+						<span class="mc-scenario avg">Average {(rates.avg * 100).toFixed(1)}%</span><span class="mc-val">{fmt(m.avg)}</span
 						>
 					</div>
 					<div class="mc-row">
-						<span class="mc-scenario opt">Optimistic 10.5%</span><span class="mc-val"
+						<span class="mc-scenario opt">Optimistic {(rates.opt * 100).toFixed(1)}%</span><span class="mc-val"
 							>{fmt(m.opt)}</span
 						>
 					</div>
@@ -327,8 +333,10 @@
 
 		<p class="rate-note">
 			Projections assume dividends reinvested, not adjusted for inflation or taxes.<br />
-			Rates derived from historical 10yr CAGR of your ETF mix. Past performance does not guarantee future
-			results.
+			Past performance does not guarantee future results.
+			{#if data.quotes}
+				<br />Rates derived from trailing 12-month portfolio return ({(rates.avg * 100).toFixed(1)}%/yr avg).
+			{/if}
 		</p>
 	</div>
 </div>

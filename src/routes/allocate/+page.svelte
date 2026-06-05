@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { PageData } from './$types';
+
 	const ALLOCATIONS = [
 		{ ticker: 'VTI', name: 'Vanguard Total Stock Market ETF', pct: 0.60, color: '#185fa5' },
 		{ ticker: 'VXUS', name: 'Vanguard Total Intl Stock ETF', pct: 0.25, color: '#378ADD' },
@@ -7,21 +9,42 @@
 		{ ticker: 'VNQ', name: 'Vanguard Real Estate ETF', pct: 0.03, color: '#888780' }
 	];
 
+	let { data }: { data: PageData } = $props();
 	let rawInput = $state('');
 	let inputEl: HTMLInputElement;
+	let fractional = $state(true);
 
 	const total = $derived(Math.max(0, parseFloat(rawInput.replace(/,/g, '')) || 0));
 
+	const prices: Record<string, number> = $derived(
+		data.quotes ? Object.fromEntries(data.quotes.map((q) => [q.ticker, q.price])) : {}
+	);
+
 	const rows = $derived(
-		ALLOCATIONS.map((a) => ({
-			...a,
-			amount: total * a.pct
-		}))
+		ALLOCATIONS.map((a) => {
+			const amount = total * a.pct;
+			const price: number | null = prices[a.ticker] ?? null;
+			const sharesRaw = price != null ? amount / price : null;
+			const shares = sharesRaw != null ? (fractional ? sharesRaw : Math.floor(sharesRaw)) : null;
+			const actualAmount = shares != null && price != null ? shares * price : amount;
+			return { ...a, amount, price, shares, actualAmount };
+		})
+	);
+
+	const unallocated = $derived(
+		!fractional && data.quotes && total > 0
+			? total - rows.reduce((s, r) => s + r.actualAmount, 0)
+			: 0
 	);
 
 	function fmt(v: number): string {
 		if (v === 0) return '—';
 		return v.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 });
+	}
+
+	function fmtShares(v: number | null, frac: boolean): string {
+		if (v === null || total === 0) return '—';
+		return frac ? v.toFixed(4) : v.toString();
 	}
 
 	function onInput(e: Event) {
@@ -36,8 +59,19 @@
 
 <div class="page">
 	<div class="container">
-		<h1>Investment allocator</h1>
-		<p class="subtitle">VTI 60% · VXUS 25% · BND 7% · SGOV 5% · VNQ 3%</p>
+		<div class="page-header">
+			<div>
+				<h1>Investment allocator</h1>
+				<p class="subtitle">VTI 60% · VXUS 25% · BND 7% · SGOV 5% · VNQ 3%</p>
+			</div>
+			{#if data.quotes}
+				<button class="shares-toggle" onclick={() => (fractional = !fractional)}>
+					<span class:active={fractional}>Fractional</span>
+					<span class="divider">|</span>
+					<span class:active={!fractional}>Whole</span>
+				</button>
+			{/if}
+		</div>
 
 		<div class="input-card">
 			<div class="ctrl-label">Amount to invest</div>
@@ -55,10 +89,13 @@
 			</div>
 		</div>
 
-		<div class="alloc-table">
+		<div class="alloc-table" class:with-quotes={!!data.quotes}>
 			<div class="table-header">
 				<span>ETF</span>
 				<span>Allocation</span>
+				{#if data.quotes}
+					<span class="right">Shares</span>
+				{/if}
 				<span class="right">Amount</span>
 			</div>
 			{#each rows as row (row.ticker)}
@@ -66,6 +103,9 @@
 					<div class="etf-cell">
 						<span class="ticker">{row.ticker}</span>
 						<span class="etf-name">{row.name}</span>
+						{#if row.price != null}
+							<span class="price-note">${row.price.toFixed(2)}/share</span>
+						{/if}
 					</div>
 					<div class="pct-cell">
 						<div class="bar-track">
@@ -73,15 +113,27 @@
 						</div>
 						<span class="pct-label">{(row.pct * 100).toFixed(0)}%</span>
 					</div>
-					<div class="amount-cell">{fmt(row.amount)}</div>
+					{#if data.quotes}
+						<div class="shares-cell">{fmtShares(row.shares, fractional)}</div>
+					{/if}
+					<div class="amount-cell">{fmt(row.actualAmount)}</div>
 				</div>
 			{/each}
 			{#if total > 0}
 				<div class="table-total">
 					<span>Total</span>
 					<span></span>
+					{#if data.quotes}<span></span>{/if}
 					<span class="right total-val">{fmt(total)}</span>
 				</div>
+				{#if unallocated > 0.005}
+					<div class="table-unallocated">
+						<span>Unallocated</span>
+						<span></span>
+						{#if data.quotes}<span></span>{/if}
+						<span class="right unallocated-val">{fmt(unallocated)}</span>
+					</div>
+				{/if}
 			{/if}
 		</div>
 	</div>
@@ -103,6 +155,14 @@
 		padding: 2rem 2.5rem;
 		border: 0.5px solid #d3d1c7;
 	}
+
+	.page-header {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 16px;
+		margin-bottom: 2rem;
+	}
 	h1 {
 		font-size: 20px;
 		font-weight: 500;
@@ -112,7 +172,35 @@
 	.subtitle {
 		font-size: 13px;
 		color: #888780;
-		margin-bottom: 2rem;
+	}
+
+	.shares-toggle {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		background: #e8e8e4;
+		border: none;
+		border-radius: 6px;
+		padding: 2px 7px;
+		font-size: 11px;
+		font-weight: 600;
+		color: #b0afa9;
+		cursor: pointer;
+		letter-spacing: 0.03em;
+		line-height: 1.6;
+		white-space: nowrap;
+		flex-shrink: 0;
+		margin-top: 4px;
+	}
+	.shares-toggle .divider {
+		color: #ccc;
+		font-weight: 300;
+	}
+	.shares-toggle span.active {
+		color: #185fa5;
+	}
+	.shares-toggle:hover {
+		background: #e0e0da;
 	}
 
 	.input-card {
@@ -176,6 +264,9 @@
 		font-weight: 500;
 		color: #888780;
 	}
+	.with-quotes .table-header {
+		grid-template-columns: 1fr 1.4fr auto auto;
+	}
 	.table-header .right {
 		text-align: right;
 	}
@@ -186,6 +277,9 @@
 		align-items: center;
 		padding: 14px 0;
 		border-bottom: 0.5px solid #f0ede7;
+	}
+	.with-quotes .table-row {
+		grid-template-columns: 1fr 1.4fr auto auto;
 	}
 	.table-row:last-child {
 		border-bottom: none;
@@ -205,6 +299,10 @@
 	.etf-name {
 		font-size: 11px;
 		color: #888780;
+	}
+	.price-note {
+		font-size: 10px;
+		color: #b4b2a9;
 	}
 
 	.pct-cell {
@@ -232,6 +330,15 @@
 		text-align: right;
 	}
 
+	.shares-cell {
+		font-size: 14px;
+		font-weight: 500;
+		color: #1a1a18;
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+		min-width: 80px;
+	}
+
 	.amount-cell {
 		font-size: 15px;
 		font-weight: 500;
@@ -249,6 +356,9 @@
 		border-top: 1px solid #d3d1c7;
 		margin-top: 4px;
 	}
+	.with-quotes .table-total {
+		grid-template-columns: 1fr 1.4fr auto auto;
+	}
 	.table-total span:first-child {
 		font-size: 12px;
 		font-weight: 500;
@@ -260,6 +370,28 @@
 		font-size: 16px;
 		font-weight: 600;
 		color: #1a1a18;
+		text-align: right;
+		min-width: 110px;
+	}
+
+	.table-unallocated {
+		display: grid;
+		grid-template-columns: 1fr 1.4fr auto;
+		gap: 16px;
+		align-items: center;
+		padding: 8px 0 0;
+	}
+	.with-quotes .table-unallocated {
+		grid-template-columns: 1fr 1.4fr auto auto;
+	}
+	.table-unallocated span:first-child {
+		font-size: 11px;
+		color: #b4b2a9;
+		font-style: italic;
+	}
+	.unallocated-val {
+		font-size: 13px;
+		color: #b4b2a9;
 		text-align: right;
 		min-width: 110px;
 	}
