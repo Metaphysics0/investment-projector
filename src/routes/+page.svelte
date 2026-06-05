@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { RATES, fv, fmt, formatBalance, parseBalance } from '$lib/projection';
+	import { fetchIlsRate } from '$lib/currency';
 
 	const LS_KEY = 'portfolio_proj_v1';
 	const HORIZONS = [
@@ -90,35 +91,6 @@
 		];
 	}
 
-	async function loadIlsRate() {
-		const RATE_KEY = 'exchange_rate_ils_v1';
-		const TTL = 24 * 60 * 60 * 1000;
-
-		try {
-			const cached = localStorage.getItem(RATE_KEY);
-			if (cached) {
-				const { rate, fetchedAt } = JSON.parse(cached);
-				if (Date.now() - fetchedAt < TTL) { ilsRate = rate; return; }
-			}
-		} catch { /* ignore */ }
-
-		const urls = [
-			'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json',
-			'https://latest.currency-api.pages.dev/v1/currencies/usd.min.json'
-		];
-		for (const url of urls) {
-			try {
-				const res = await fetch(url);
-				const data = await res.json();
-				const rate = data.usd.ils;
-				if (typeof rate === 'number') {
-					ilsRate = rate;
-					localStorage.setItem(RATE_KEY, JSON.stringify({ rate, fetchedAt: Date.now() }));
-					return;
-				}
-			} catch { /* try next */ }
-		}
-	}
 
 	function persist() {
 		try {
@@ -219,7 +191,7 @@
 			}
 		});
 
-		loadIlsRate();
+		fetchIlsRate().then((rate) => (ilsRate = rate));
 
 		return () => chart?.destroy();
 	});
